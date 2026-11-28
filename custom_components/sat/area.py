@@ -6,7 +6,7 @@ from datetime import timedelta, datetime
 from typing import Optional
 
 from homeassistant.components import sensor, climate
-from homeassistant.components.climate import HVACAction, HVACMode
+from homeassistant.components.climate import ATTR_PRESET_MODE, PRESET_BOOST, HVACAction, HVACMode
 from homeassistant.const import (
     STATE_UNKNOWN,
     STATE_UNAVAILABLE,
@@ -36,6 +36,24 @@ UNDERHEAT_MARGIN = 0.5
 COOLING_HEADROOM = 10.0
 
 
+def effective_target_temperature(state: State, boost_temperature: float) -> Optional[float]:
+    """Return the target a room climate is heating for, raised to the boost temperature while it is boosting.
+
+    A thermostat in boost mode (such as Homematic IP) opens its valve for a few minutes but keeps reporting
+    its regular, often set-back, target. Without raising the target the room's PID sees no demand, and the
+    boiler stays cold while the valve is open. A boost temperature of 0 disables this.
+    """
+    target_temperature = float_value(state.attributes.get(ATTR_TEMPERATURE))
+
+    if boost_temperature <= 0 or state.attributes.get(ATTR_PRESET_MODE) != PRESET_BOOST:
+        return target_temperature
+
+    if target_temperature is None:
+        return boost_temperature
+
+    return max(target_temperature, boost_temperature)
+
+
 @dataclass(frozen=True, slots=True)
 class DrivingRoom:
     """Room whose PID output the boiler is asked to deliver, with what the curve advice reads from it."""
@@ -58,6 +76,7 @@ class Area:
         self._hass: Optional[HomeAssistant] = None
         self._sensor_max_value_age: float = config.sensors.sensor_max_value_age_seconds
         self._climate_valve_offset: float = config.limits.climate_valve_offset
+        self._boost_temperature: float = config.room_boost_temperature
 
         # Create controllers.
         self.heating_curve: HeatingCurve = HeatingCurve.from_config(config)
@@ -134,11 +153,11 @@ class Area:
 
     @property
     def target_temperature(self) -> Optional[float]:
-        """Retrieve the target temperature from the climate entity."""
+        """Retrieve the target temperature from the climate entity, raised while the room is boosting."""
         if (self._hass is None) or (state := self.climate_state) is None:
             return None
 
-        return float_value(state.attributes.get("temperature"))
+        return effective_target_temperature(state, self._boost_temperature)
 
     @property
     def temperature_state(self) -> Optional[TemperatureState]:
@@ -206,7 +225,7 @@ class Area:
         if (hvac_action := climate_state.attributes.get("hvac_action")) is not None:
             return hvac_action == HVACAction.HEATING
 
-        target_temperature = float_value(climate_state.attributes.get(ATTR_TEMPERATURE))
+        target_temperature = effective_target_temperature(climate_state, self._boost_temperature)
         current_temperature = float_value(climate_state.attributes.get(ATTR_CURRENT_TEMPERATURE))
 
         if target_temperature is None or current_temperature is None:

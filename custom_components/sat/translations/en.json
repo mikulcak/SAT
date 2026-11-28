@@ -289,14 +289,16 @@
           "sync_climates_with_mode": "Synchronize climates with mode",
           "sensor_max_value_age": "Temperature Sensor maximum value age",
           "window_minimum_open_time": "Minimum time for window to be open",
-          "frost_protection_temperature": "Frost Protection Temperature"
+          "frost_protection_temperature": "Frost Protection Temperature",
+          "room_boost_temperature": "Room Boost Temperature"
         },
         "data_description": {
           "cycles_per_hour": "The maximum amount of duty cycles per hour.",
           "sensor_max_value_age": "The maximum age of the temperature sensor value before considering it as a stall.",
           "window_minimum_open_time": "The minimum time a window must be open before the system reacts.",
           "sync_climates_with_mode": "Also set HVAC mode on room climates when it changes here.",
-          "frost_protection_temperature": "Keep heating when the room drops below this temperature, even while the thermostat is off. Set to 0 to disable."
+          "frost_protection_temperature": "Keep heating when the room drops below this temperature, even while the thermostat is off. Set to 0 to disable.",
+          "room_boost_temperature": "While a room thermostat is in boost mode, heat that room as if its target were at least this temperature. Set to 0 to disable."
         },
         "description": "Timing and synchronization behavior for cycles, sensors, and HVAC mode.",
         "title": "System Configuration"

@@ -807,6 +807,10 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             vol.Required(CONF_FROST_PROTECTION_TEMPERATURE, default=options[CONF_FROST_PROTECTION_TEMPERATURE]),
             selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=10, step=0.5, unit_of_measurement="°C")),
         ))
+        schema_entries.append((
+            vol.Required(CONF_ROOM_BOOST_TEMPERATURE, default=options[CONF_ROOM_BOOST_TEMPERATURE]),
+            selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=30, step=0.5, unit_of_measurement="°C")),
+        ))
 
         return self.async_show_form(
             step_id="system_configuration",

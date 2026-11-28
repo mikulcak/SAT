@@ -78,6 +78,7 @@ CONF_CLIMATE_VALVE_OFFSET = "climate_valve_offset"
 CONF_SENSOR_MAX_VALUE_AGE = "sensor_max_value_age"
 CONF_OVERSHOOT_PROTECTION = "overshoot_protection"
 CONF_FROST_PROTECTION_TEMPERATURE = "frost_protection_temperature"
+CONF_ROOM_BOOST_TEMPERATURE = "room_boost_temperature"
 CONF_SYNC_CLIMATES_WITH_MODE = "sync_climates_with_mode"
 CONF_SYNC_CLIMATES_WITH_PRESET = "sync_climates_with_preset"
 CONF_ROOM = "room"
@@ -180,6 +181,7 @@ OPTIONS_DEFAULTS = {
     CONF_SIMULATED_WARMING_UP: "00:00:15",
     CONF_WINDOW_MINIMUM_OPEN_TIME: "00:00:15",
     CONF_FROST_PROTECTION_TEMPERATURE: 6.0,
+    CONF_ROOM_BOOST_TEMPERATURE: 21.0,
 
     # Preset temperatures.
     CONF_ACTIVITY_TEMPERATURE: 10,

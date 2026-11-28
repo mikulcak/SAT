@@ -162,6 +162,10 @@ class SatConfig:
         return float(self.options.get(CONF_FROST_PROTECTION_TEMPERATURE) or 0.0)
 
     @property
+    def room_boost_temperature(self) -> float:
+        return float(self.options.get(CONF_ROOM_BOOST_TEMPERATURE) or 0.0)
+
+    @property
     def push_setpoint_to_thermostat(self) -> bool:
         return bool(self.options.get(CONF_PUSH_SETPOINT_TO_THERMOSTAT, self.data.get(CONF_PUSH_SETPOINT_TO_THERMOSTAT)))
 

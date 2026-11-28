@@ -15,7 +15,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .area import Area, Areas, DrivingRoom, UNDERHEAT_MARGIN
+from .area import Area, Areas, DrivingRoom, UNDERHEAT_MARGIN, effective_target_temperature
 from .const import (
     COLD_SETPOINT,
     FROST_PROTECTION_HYSTERESIS_CELSIUS,
@@ -374,7 +374,7 @@ class SatDemandControl:
             # If the thermostat does not support hvac action, we can assume the valves are
             # open if the current temperature is not at the target temperature
             if state.attributes.get("hvac_action") is None:
-                target_temperature = state.attributes.get("temperature")
+                target_temperature = effective_target_temperature(state, self._config.room_boost_temperature)
                 current_temperature = state.attributes.get("current_temperature")
 
                 if current_temperature is None or target_temperature is None:
@@ -1014,10 +1014,12 @@ class SatDemandControl:
             self.areas.pids.reset(new_state.entity_id)
             self.schedule_heating_control_loop()
 
-        if (target_temperature := new_state.attributes.get(ATTR_TEMPERATURE)) is None:
+        boost_temperature = self._config.room_boost_temperature
+        if (target_temperature := effective_target_temperature(new_state, boost_temperature)) is None:
             return
 
-        if old_state is not None and old_state.attributes.get(ATTR_TEMPERATURE) == target_temperature:
+        # A boost starting or ending changes the effective target without touching the reported one.
+        if old_state is not None and effective_target_temperature(old_state, boost_temperature) == target_temperature:
             return
 
         self.areas.pids.reset(new_state.entity_id)
