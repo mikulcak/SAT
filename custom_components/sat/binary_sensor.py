@@ -158,7 +158,7 @@ class SatRelativeModulationSyncSensor(SatSyncSensor, SatHeatingControlEntity, Bi
     @property
     def is_on(self) -> bool:
         """Return the state of the sensor."""
-        climate_modulation = int(self._heating_control.relative_modulation_value)
+        climate_modulation = self._coordinator.applied_relative_modulation(int(self._heating_control.relative_modulation_value))
         maximum_modulation = int(self._coordinator.maximum_relative_modulation_value)
 
         return self.state_delayed(not self._coordinator.hot_water_active and (climate_modulation != maximum_modulation))

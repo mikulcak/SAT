@@ -313,3 +313,16 @@ def test_hot_water_active_detects_charging_and_boolean_payloads(coordinator):
 
     coordinator.data.update({"tapwateractive": "on"})
     assert coordinator.hot_water_active is True
+
+
+@pytest.mark.asyncio
+async def test_max_relative_modulation_is_raised_to_minimum_power(coordinator, monkeypatch):
+    calls = []
+    monkeypatch.setattr(coordinator, "_publish_command", AsyncMock(side_effect=lambda *a, **kw: calls.append(a)))
+    coordinator.data.update({DATA_REL_MIN_MOD_LEVEL: 21})
+
+    await coordinator.async_set_control_max_relative_modulation(0)
+
+    assert json.loads(calls[0][0]) == {"cmd": "burnmaxpower", "value": 21}
+    assert coordinator.applied_relative_modulation(0) == 21
+    assert coordinator.applied_relative_modulation(100) == 100

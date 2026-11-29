@@ -284,6 +284,12 @@ class SatHeatingControl:
             self._control_setpoint = MINIMUM_SETPOINT
             self._relative_modulation_value = self._config.pwm.maximum_relative_modulation
 
+        # The control setpoint follows the boiler or flow temperature in some paths. Without this cap it
+        # ratchets above the maximum, because the next loop starts from the previous, already raised value.
+        if self._control_setpoint is not None and self._control_setpoint > self._config.limits.maximum_setpoint:
+            _LOGGER.debug("Control setpoint %.1f°C capped at the maximum setpoint %.1f°C.", self._control_setpoint, self._config.limits.maximum_setpoint)
+            self._control_setpoint = self._config.limits.maximum_setpoint
+
         await self._coordinator.async_set_control_setpoint(self._control_setpoint)
         await self._coordinator.async_set_control_max_relative_modulation(self._relative_modulation_value)
         await self._coordinator.async_set_heater_state(HeaterState.ON if self._control_setpoint > COLD_SETPOINT else HeaterState.OFF)
@@ -336,6 +342,11 @@ class SatHeatingControl:
             return
 
         if self._pwm.enabled:
+            self._sustained_overshoot_started_at = None
+            return
+
+        # At the maximum, update() disables PWM again on the next loop; enabling it here would toggle every minute.
+        if demand.requested_setpoint >= self._config.limits.maximum_setpoint:
             self._sustained_overshoot_started_at = None
             return
 

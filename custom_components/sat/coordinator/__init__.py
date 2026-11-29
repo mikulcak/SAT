@@ -397,6 +397,10 @@ class SatDataUpdateCoordinator(DataUpdateCoordinator):
         if self.supports_maximum_setpoint_management:
             _LOGGER.info("Set maximum setpoint to %.1f°C", value)
 
+    def applied_relative_modulation(self, value: int) -> int:
+        """Return the maximum relative modulation the device is actually given when SAT asks for this value."""
+        return value
+
     async def async_set_control_max_relative_modulation(self, value: int) -> None:
         """Control the maximum relative modulation for the device."""
         if self.supports_relative_modulation_management:

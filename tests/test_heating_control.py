@@ -550,7 +550,7 @@ async def test_underheat_guard_waits_for_burner_to_establish(heating_control, co
 
 async def test_falling_request_does_not_count_as_overshoot(heating_control, coordinator):
     await coordinator.async_set_heater_state(HeaterState.ON)
-    await coordinator.async_set_boiler_temperature(62.0)
+    await coordinator.async_set_boiler_temperature(47.0)
     start_time = timestamp()
 
     await heating_control.update(HeatingDemand(
@@ -558,7 +558,7 @@ async def test_falling_request_does_not_count_as_overshoot(heating_control, coor
         valves_open=True,
         hvac_mode=HVACMode.HEAT,
         outside_temperature=10.0,
-        requested_setpoint=65.0,
+        requested_setpoint=50.0,
     ))
 
     for offset in (60.0, 120.0, 180.0):
@@ -566,7 +566,7 @@ async def test_falling_request_does_not_count_as_overshoot(heating_control, coor
             valves_open=True,
             hvac_mode=HVACMode.HEAT,
             outside_temperature=10.0,
-            requested_setpoint=55.0,
+            requested_setpoint=40.0,
             timestamp=start_time + offset,
         ))
 
@@ -576,14 +576,14 @@ async def test_falling_request_does_not_count_as_overshoot(heating_control, coor
         valves_open=True,
         hvac_mode=HVACMode.HEAT,
         outside_temperature=10.0,
-        requested_setpoint=55.0,
+        requested_setpoint=40.0,
         timestamp=start_time + OVERSHOOT_REFERENCE_WINDOW_SECONDS + 1,
     ))
     await heating_control.update(HeatingDemand(
         valves_open=True,
         hvac_mode=HVACMode.HEAT,
         outside_temperature=10.0,
-        requested_setpoint=55.0,
+        requested_setpoint=40.0,
         timestamp=start_time + OVERSHOOT_REFERENCE_WINDOW_SECONDS + OVERSHOOT_SUSTAIN_SECONDS + 2,
     ))
 
@@ -798,3 +798,69 @@ async def test_cold_ignition_keeps_pwm_with_a_known_floor(heating_control, coord
     target_changed_at = now + SATURATION_SUSTAIN_SECONDS + 41
     await heating_control.update(_demand_at(61.0, now + SATURATION_SUSTAIN_SECONDS + 61, target_temperature_changed_at=target_changed_at))
     assert heating_control.pwm_state.enabled is False
+
+
+# The control setpoint must never exceed the maximum, even where it follows the boiler (seen 29.11.2026:
+# requested 60 = maximum, control setpoint crept to 67.9, flow 69).
+
+
+async def test_continuous_follow_is_capped_at_maximum(heating_control, coordinator):
+    maximum = heating_control._config.limits.maximum_setpoint
+    await coordinator.async_set_boiler_temperature(maximum + 12.0)
+    await coordinator.async_set_heater_state(HeaterState.ON)
+
+    await heating_control.update(_make_demand(maximum - 5.0))
+
+    assert heating_control.control_setpoint == maximum
+
+
+async def test_setpoint_above_maximum_does_not_survive_the_next_loop(heating_control, coordinator):
+    maximum = heating_control._config.limits.maximum_setpoint
+    heating_control._control_setpoint = maximum + 8.0
+    await coordinator.async_set_boiler_temperature(maximum + 9.0)
+    await coordinator.async_set_heater_state(HeaterState.ON)
+
+    await heating_control.update(_make_demand(maximum))
+
+    assert heating_control.control_setpoint == maximum
+    assert coordinator.setpoint == maximum
+
+
+async def test_pwm_suppression_is_capped_at_maximum(hass, coordinator, monkeypatch):
+    _update_coordinator_config(coordinator)
+
+    heating_control = SatHeatingControl(hass=hass, coordinator=coordinator, config=coordinator._config)
+    maximum = heating_control._config.limits.maximum_setpoint
+    _enable_pwm(heating_control, PWMStatus.ON)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+
+    await coordinator.async_set_heater_state(HeaterState.ON)
+    await coordinator.async_set_boiler_temperature(maximum + 10.0)
+    heating_control._device_tracker._last_flame_on_at = timestamp() - (
+            OPTIONS_DEFAULTS[CONF_MODULATION_SUPPRESSION_DELAY_SECONDS] + 1
+    )
+
+    await heating_control.update(_make_demand(maximum - 10.0))
+
+    assert heating_control.control_setpoint == maximum
+
+
+async def test_overshoot_at_maximum_does_not_toggle_pwm(heating_control, coordinator):
+    maximum = heating_control._config.limits.maximum_setpoint
+    await coordinator.async_set_heater_state(HeaterState.ON)
+    await coordinator.async_set_boiler_temperature(maximum + 9.0)
+
+    start_time = timestamp()
+    enabled_states = []
+
+    for step in range(0, 400, 5):
+        await heating_control.update(HeatingDemand(
+            timestamp=start_time + step,
+            valves_open=True,
+            hvac_mode=HVACMode.HEAT,
+            outside_temperature=0.0,
+            requested_setpoint=maximum,
+        ))
+        enabled_states.append(heating_control.pwm_state.enabled)
+
+    assert not any(enabled_states)

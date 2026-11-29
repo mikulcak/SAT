@@ -179,9 +179,13 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
         """Heat demand on EMS boilers follows the flow setpoint alone."""
         await super().async_set_heater_state(state)
 
-    async def async_set_control_max_relative_modulation(self, value: int) -> None:
+    def applied_relative_modulation(self, value: int) -> int:
+        # The boiler does not accept a maximum power below its minimum power.
         minimum_power = self.minimum_relative_modulation_value or DEFAULT_MINIMUM_POWER
-        await self._publish_command(f'{{"cmd": "burnmaxpower", "value": {max(value, int(minimum_power))}}}')
+        return max(value, int(minimum_power))
+
+    async def async_set_control_max_relative_modulation(self, value: int) -> None:
+        await self._publish_command(f'{{"cmd": "burnmaxpower", "value": {self.applied_relative_modulation(value)}}}')
 
         await super().async_set_control_max_relative_modulation(value)
 
