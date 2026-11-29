@@ -889,6 +889,12 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             vol.Required(CONF_FLOW_SETPOINT_OFFSET_CELSIUS, default=options[CONF_FLOW_SETPOINT_OFFSET_CELSIUS]),
             selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=10, step=0.1)),
         ))
+
+        if self._config_entry.data.get(CONF_MODE) == SatMode.MQTT_EMS:
+            schema_entries.append((
+                vol.Required(CONF_MINIMUM_BURNER_POWER, default=options[CONF_MINIMUM_BURNER_POWER]),
+                selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=100, step=1, unit_of_measurement="%")),
+            ))
         schema_entries.append((
             vol.Required(CONF_MINIMUM_BOILER_PRESSURE, default=options[CONF_MINIMUM_BOILER_PRESSURE]),
             selector.NumberSelector(selector.NumberSelectorConfig(min=0, max=4, step=0.1, unit_of_measurement="bar")),

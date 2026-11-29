@@ -162,6 +162,12 @@ class SatConfig:
         return float(self.options.get(CONF_FROST_PROTECTION_TEMPERATURE) or 0.0)
 
     @property
+    def minimum_burner_power(self) -> Optional[float]:
+        """The boiler's minimum burner power in percent, for boilers that do not report it; None when not set."""
+        value = float_value(self.options.get(CONF_MINIMUM_BURNER_POWER))
+        return value if value is not None and value > 0 else None
+
+    @property
     def room_boost_temperature(self) -> float:
         return float(self.options.get(CONF_ROOM_BOOST_TEMPERATURE) or 0.0)
 

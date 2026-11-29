@@ -137,8 +137,23 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
         return float_value(self.data.get(DATA_BOILER_CAPACITY))
 
     @property
+    def boiler_power(self) -> Optional[float]:
+        # EMS reports the current burner power as a share of the nominal power, not of the range above the minimum.
+        if (boiler_capacity := self.boiler_capacity) is None or (relative_modulation_value := self.relative_modulation_value) is None:
+            return None
+
+        if not self.flame_active:
+            return 0
+
+        return boiler_capacity * (relative_modulation_value / 100)
+
+    @property
     def minimum_relative_modulation_value(self) -> Optional[float]:
-        return float_value(self.data.get(DATA_REL_MIN_MOD_LEVEL))
+        # The boiler's own value wins; many boilers leave burnminpower empty, then the configured value applies.
+        if (reported := float_value(self.data.get(DATA_REL_MIN_MOD_LEVEL))) is not None:
+            return reported
+
+        return self._config.minimum_burner_power
 
     @property
     def maximum_relative_modulation_value(self) -> Optional[float]:

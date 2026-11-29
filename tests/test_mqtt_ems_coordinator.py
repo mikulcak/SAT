@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from custom_components.sat.const import CONF_DEVICE, CONF_MODE, CONF_MQTT_TOPIC, MINIMUM_SETPOINT, OPTIONS_DEFAULTS
+from custom_components.sat.const import CONF_DEVICE, CONF_MINIMUM_BURNER_POWER, CONF_MODE, CONF_MQTT_TOPIC, MINIMUM_SETPOINT, OPTIONS_DEFAULTS
 from custom_components.sat.coordinator.mqtt.ems import (
     DATA_BOILER_CAPACITY,
     DATA_BOILER_DATA,
@@ -26,9 +26,9 @@ from custom_components.sat.types import HeaterState
 from tests.const import DEFAULT_USER_DATA
 
 
-def _make_config():
+def _make_config(**options):
     data = {**DEFAULT_USER_DATA, CONF_MODE: SatMode.MQTT_EMS, CONF_DEVICE: "ems-esp", CONF_MQTT_TOPIC: "ems-esp"}
-    return SatConfig(entry_id="ems-test", data=data, options={**OPTIONS_DEFAULTS})
+    return SatConfig(entry_id="ems-test", data=data, options={**OPTIONS_DEFAULTS, **options})
 
 
 @pytest.fixture
@@ -326,3 +326,51 @@ async def test_max_relative_modulation_is_raised_to_minimum_power(coordinator, m
     assert json.loads(calls[0][0]) == {"cmd": "burnmaxpower", "value": 21}
     assert coordinator.applied_relative_modulation(0) == 21
     assert coordinator.applied_relative_modulation(100) == 100
+
+
+# ── Minimum burner power (boilers that leave burnminpower empty) ───────────────
+
+
+def _configured_coordinator(hass, monkeypatch, **options):
+    monkeypatch.setattr("custom_components.sat.coordinator.mqtt.Store", lambda *a, **kw: AsyncMock())
+    return SatEmsMqttCoordinator(hass, _make_config(**options))
+
+
+def test_minimum_power_without_report_or_setting_is_unknown(coordinator):
+    assert coordinator.minimum_relative_modulation_value is None
+    assert coordinator.applied_relative_modulation(0) == 20
+
+
+def test_configured_minimum_power_applies_when_boiler_reports_none(hass, monkeypatch):
+    coordinator = _configured_coordinator(hass, monkeypatch, **{CONF_MINIMUM_BURNER_POWER: 21})
+
+    assert coordinator.minimum_relative_modulation_value == 21
+    assert coordinator.applied_relative_modulation(0) == 21
+
+
+def test_reported_minimum_power_wins_over_the_setting(hass, monkeypatch):
+    coordinator = _configured_coordinator(hass, monkeypatch, **{CONF_MINIMUM_BURNER_POWER: 21})
+    coordinator.data.update({DATA_REL_MIN_MOD_LEVEL: 30})
+
+    assert coordinator.minimum_relative_modulation_value == 30
+
+
+@pytest.mark.asyncio
+async def test_configured_minimum_power_is_sent(hass, monkeypatch):
+    coordinator = _configured_coordinator(hass, monkeypatch, **{CONF_MINIMUM_BURNER_POWER: 21})
+    calls = []
+    monkeypatch.setattr(coordinator, "_publish_command", AsyncMock(side_effect=lambda *a, **kw: calls.append(a)))
+
+    await coordinator.async_set_control_max_relative_modulation(0)
+
+    assert json.loads(calls[0][0]) == {"cmd": "burnmaxpower", "value": 21}
+
+
+def test_boiler_power_is_a_share_of_nominal_power(hass, monkeypatch):
+    coordinator = _configured_coordinator(hass, monkeypatch, **{CONF_MINIMUM_BURNER_POWER: 21})
+    coordinator.data.update({DATA_BOILER_CAPACITY: 24, DATA_REL_MOD_LEVEL: 45, DATA_FLAME_ACTIVE: "on"})
+
+    assert coordinator.boiler_power == 24 * 0.45
+
+    coordinator.data.update({DATA_FLAME_ACTIVE: "off"})
+    assert coordinator.boiler_power == 0
